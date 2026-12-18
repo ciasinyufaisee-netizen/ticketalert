@@ -168,6 +168,18 @@ nav.tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink)
 .stat .v{font-family:var(--mono);font-size:22px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .stat .u{font-size:11px;font-weight:400;color:var(--muted);margin-left:3px;font-family:var(--sans)}
 
+.sim-tag{
+  font-family:var(--sans);font-size:9.5px;font-weight:600;letter-spacing:.04em;
+  background:var(--info-soft);color:var(--info);padding:1px 5px;border-radius:3px;
+  text-transform:none;margin-left:3px;vertical-align:1px;
+}
+.banner{
+  display:flex;gap:10px;align-items:flex-start;
+  background:var(--alert-soft);border:1px solid var(--alert);border-left-width:3px;
+  border-radius:var(--r-md);padding:11px 14px;margin-bottom:14px;font-size:13.5px;color:var(--ink);
+}
+.banner b{color:var(--alert)}
+.banner .b-act{margin-left:auto;flex:none}
 .engine-dot{width:7px;height:7px;border-radius:50%;background:var(--off);display:inline-block;flex:none}
 .engine-dot.live{background:var(--hit);box-shadow:0 0 0 3px var(--hit-soft);animation:pulse 2s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
@@ -449,6 +461,10 @@ footer.foot{
 
   <!-- ============ 監測台 ============ -->
   <div class="view on" id="view-dash" role="tabpanel">
+    <div class="banner" id="email-banner" hidden>
+      <span><b>尚未設定收件信箱。</b>偵測到符合條件的票也無法送出通知，監測等於空轉。</span>
+      <button class="btn sm b-act" id="btn-goto-email">前往設定</button>
+    </div>
     <div class="strip">
       <div class="stat">
         <span class="eyebrow">監測中</span>
@@ -459,7 +475,7 @@ footer.foot{
         <span class="v"><span id="s-sent">0</span><span class="u">封</span></span>
       </div>
       <div class="stat">
-        <span class="eyebrow">平均通知延遲</span>
+        <span class="eyebrow">平均通知延遲 <span class="sim-tag">模擬值</span></span>
         <span class="v"><span id="s-lat">—</span><span class="u">秒</span></span>
       </div>
       <div class="stat">
@@ -487,6 +503,7 @@ footer.foot{
         <button class="chip-btn" data-sc="single">有人退 1 張</button>
         <button class="chip-btn" data-sc="overbudget">有票但超出預算</button>
         <button class="chip-btn" data-sc="wrongzone">有票但不在指定區域</button>
+        <button class="chip-btn" data-sc="soldout">該區掛零張（已售完）</button>
         <button class="chip-btn" data-sc="repeat">重複出現同一批票</button>
       </div>
     </div>
@@ -529,8 +546,14 @@ footer.foot{
               <div class="field" id="f-url">
                 <label for="i-url">購票頁網址</label>
                 <input type="url" id="i-url" placeholder="https://tixcraft.com/activity/detail/...">
-                <span class="hint">通知信會直接附上這個連結，必須是 https:// 開頭。</span>
+                <span class="hint">通知信會直接附上這個連結，必須是完整的 https:// 網址。</span>
                 <span class="err" hidden></span>
+              </div>
+
+              <div class="field" id="f-short">
+                <label for="i-short">通知用簡稱<span class="hint" style="font-weight:400;margin-left:6px">選填</span></label>
+                <input type="text" id="i-short" placeholder="例：告五人台北加場" maxlength="14">
+                <span class="hint">手機通知列只看得到開頭幾個字。留白則自動從活動名稱截斷。</span>
               </div>
 
               <div class="field">
@@ -583,11 +606,13 @@ footer.foot{
   <div class="view" id="view-notif" role="tabpanel">
     <div class="console">
       <div class="console-row">
-        <div class="field" style="flex:1;min-width:220px">
+        <div class="field" id="f-email" style="flex:1;min-width:220px">
           <label for="i-email">通知收件信箱</label>
           <input type="email" id="i-email" placeholder="you@example.com">
+          <span class="hint">沒有有效信箱，偵測到票也送不出通知。</span>
+          <span class="err" hidden></span>
         </div>
-        <button class="btn" id="btn-save-email" style="align-self:flex-end">儲存</button>
+        <button class="btn primary" id="btn-save-email" style="align-self:flex-start;margin-top:22px">儲存</button>
       </div>
     </div>
     <div class="cols">
@@ -794,13 +819,14 @@ footer.foot{
         <p>判斷函式 <code style="font-family:var(--mono);font-size:12px">decide(watch, inventory, seen)</code>：輸入一筆追蹤設定、一份票況清單、以及已通知過的票況指紋，輸出「是否通知／符合哪幾筆／不通知的原因」。<strong>Eval 分頁呼叫的就是監測台在跑的同一份函式</strong>，不是另外寫的測試替身，因此測試結果等同產品行為。</p>
 
         <h3>資料集</h3>
-        <p>15 個手工設計的測試案例，涵蓋四類：</p>
+        <p>17 個手工設計的測試案例，涵蓋四類：</p>
         <ul>
           <li><strong>正例（應通知）</strong>──條件完全符合、邊界剛好符合（票價等於上限、張數剛好足夠）、多筆票況中僅一筆符合。</li>
-          <li><strong>負例（不應通知）</strong>──超出預算、區域不符、張數不足、要求連號但座位分散、追蹤已暫停。</li>
+          <li><strong>負例（不應通知）</strong>──超出預算、區域不符、張數不足、要求連號但座位分散、追蹤已暫停、<strong>該區掛零張</strong>。</li>
           <li><strong>去重</strong>──同一批票況第二次出現時不應重複通知；票況變動後應重新通知。</li>
           <li><strong>內容正確性</strong>──通知必須附帶購票連結、且列出的票區與票價需與票況一致。</li>
         </ul>
+        <p>其中 EV-16 與 EV-17 專門驗「<strong>未通知的原因有沒有給對</strong>」：區域與票價都符合但該區掛零張時，原因必須是「已無可售張數」而不是「票價超出上限」──給錯原因會讓使用者去調降預算，而問題根本不在價格。</p>
         <p>案例刻意把<strong>邊界值</strong>（等於上限、剛好足量）放進正例，因為這類錯誤在實務上最常見，使用者也最無法容忍──明明買得到卻沒通知。</p>
 
         <h3>評分方式</h3>
@@ -823,8 +849,13 @@ footer.foot{
         <ul>
           <li><strong>票況抓取的正確性</strong>──原型以模擬票況為輸入。真實版本需要另一組爬蟲 Eval：對各平台實際頁面比對人工標註的票況，量測抓取準確率與頁面改版後的失效偵測。</li>
           <li><strong>信件實際送達率</strong>──需串接郵件服務後，以送達率、退信率、進入垃圾郵件比例衡量。</li>
+          <li><strong>去重的持久性與失效條件</strong>──`decide()` 的去重判斷有測，但「指紋存不存得住、時間窗多久才對」屬於狀態管理，需要跨重載的整合測試，不是單元案例能涵蓋的。</li>
+          <li><strong>Goal 裡的通知轉化率與追蹤留存</strong>──這兩個指標在目前的交付中<strong>完全沒有埋點</strong>：信件的購票按鈕是純連結、沒有點擊追蹤，也沒有記錄追蹤建立後是否被關閉。五個成功指標有兩個量不到，正式版必須補上事件追蹤才談得上驗收。</li>
         </ul>
         <p>誠實標示未涵蓋的範圍，比宣稱全部通過更重要。</p>
+        <div class="callout">
+          <b>這份清單是被外部驗收打臉後補上的。</b>第一版宣稱「判斷邏輯、條件設定、表單驗證、通知內容、去重、狀態管理全部是真的」，結果第三方驗收找到的兩個 P0 與一個 P2，正好都落在這段宣稱已驗證的範圍裡（去重無時效、去重不落地、表單驗證過寬）。<b>自己宣稱已驗證的範圍，才是最需要被外部檢查的地方</b>──這是這個專案學到最有價值的一課。
+        </div>
       </section>
 
       <section>
@@ -1010,6 +1041,9 @@ function decide(watch, inventory, seen){
   if(matched.length === 0){
     const inZone = list.filter(zoneOK);
     if(inZone.length === 0) return {notify:false, matched:[], reason:"票券不在指定區域"};
+    // 區域內有票區，但全部掛零張 —— 這是「賣完了」，不是「太貴了」。
+    // 若不先分出這一支，使用者會被誤導去調降預算，而問題根本不在價格。
+    if(inZone.every(i => i.seats <= 0)) return {notify:false, matched:[], reason:"該區已無可售張數"};
     return {notify:false, matched:[], reason:"票價超出上限 NT$" + watch.maxPrice};
   }
 
@@ -1128,7 +1162,19 @@ const CASES = [
   { id:"EV-15", group:"內容",
     desc:"通知成立時須回傳符合的票況明細（供信件列出區域與票價）",
     watch:W(), inv:[{zone:"特A區",price:3500,seats:2,adjacent:true}], seen:[],
-    expect:true, expectReason:null, expectDetail:true }
+    expect:true, expectReason:null, expectDetail:true },
+
+  { id:"EV-16", group:"負例",
+    desc:"區域與票價都符合但該區掛零張 —— 原因須是「已無可售張數」，不可誤報為價格問題",
+    watch:W({maxPrice:3800}), inv:[{zone:"特A區",price:2000,seats:0,adjacent:true}], seen:[],
+    expect:false, expectReason:"已無可售張數" },
+
+  { id:"EV-17", group:"負例",
+    desc:"區域內同時有零張票與超出預算的票，應回報價格問題（仍有票可買，只是太貴）",
+    watch:W({maxPrice:3000}),
+    inv:[{zone:"特A區",price:2000,seats:0,adjacent:true},
+         {zone:"特A區",price:4500,seats:4,adjacent:true}], seen:[],
+    expect:false, expectReason:"票價" }
 ];
 
 function runCase(c){
@@ -1154,6 +1200,10 @@ function runCase(c){
 /* ---------------------------------------------------------------------
    狀態
    --------------------------------------------------------------------- */
+/* 去重時間窗：同一批票況在這段時間內不重複通知，超過就視為新的釋票事件。
+   官方清票是一批批「同形狀」釋出的，沒有時間窗等於第一次之後永遠不再通知。 */
+const DEDUPE_WINDOW_MS = 30 * 60 * 1000;   // 30 分鐘
+
 const state = {
   watches:[],
   notifs:[],
@@ -1162,7 +1212,8 @@ const state = {
   demoCleared:false,
   selected:null,
   lastScan:null,
-  autoTimer:null
+  autoTimer:null,
+  seen:{}            // {watchId: {fingerprint: 通知時間戳}} —— 會落地保存
 };
 
 const DEMO = [
@@ -1197,6 +1248,7 @@ const store = {
     return this.mode;
   },
   load(){
+    const empty = {watches:[], notifs:[], logs:[], email:"", demoCleared:false, seen:{}, lastScan:null};
     if(this.mode === "local"){
       try{
         const raw = localStorage.getItem(KEY);
@@ -1205,13 +1257,16 @@ const store = {
           return {
             watches: Array.isArray(d.watches) ? d.watches : [],
             notifs: Array.isArray(d.notifs) ? d.notifs : [],
+            logs: Array.isArray(d.logs) ? d.logs : [],
             email: typeof d.email === "string" ? d.email : "",
-            demoCleared: !!d.demoCleared
+            demoCleared: !!d.demoCleared,
+            seen: (d.seen && typeof d.seen === "object") ? d.seen : {},
+            lastScan: typeof d.lastScan === "number" ? d.lastScan : null
           };
         }
       }catch(e){ /* 壞掉的資料視為沒有資料 */ }
     }
-    return {watches:[], notifs:[], email:"", demoCleared:false};
+    return empty;
   },
   sync(){
     if(this.mode !== "local") return;
@@ -1219,8 +1274,11 @@ const store = {
       localStorage.setItem(KEY, JSON.stringify({
         watches: state.watches.filter(w => !w.demo),
         notifs: state.notifs.slice(0,60),
+        logs: state.logs.slice(0,60),
         email: state.email,
-        demoCleared: state.demoCleared
+        demoCleared: state.demoCleared,
+        seen: state.seen,
+        lastScan: state.lastScan
       }));
     }catch(e){ /* 容量已滿：記憶體仍保有資料，不影響操作 */ }
   },
@@ -1243,7 +1301,21 @@ const el = (tag, cls, txt) => {
 };
 const money = n => "NT$" + Number(n).toLocaleString("en-US");
 const uid = () => "w" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
-const safeUrl = u => (typeof u === "string" && u.indexOf("https://") === 0) ? u : null;
+/* 只接受「真的能點開」的 https 網址：
+   光比對開頭七個字會讓 "https://" 這種沒有網域的字串過關，
+   使用者會建立出一個 CTA 連到死連結的追蹤。 */
+function safeUrl(u){
+  if(typeof u !== "string" || !u.trim()) return null;
+  let p;
+  try{ p = new URL(u.trim()); }catch(e){ return null; }
+  if(p.protocol !== "https:") return null;
+  if(!p.hostname || p.hostname.indexOf(".") < 1) return null;   // 需有網域且不以點開頭
+  if(p.hostname.endsWith(".")) return null;
+  return p.href;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+const validEmail = e => typeof e === "string" && EMAIL_RE.test(e.trim());
 const clockOf = ts => new Date(ts).toLocaleTimeString("zh-TW",{hour12:false,hour:"2-digit",minute:"2-digit",second:"2-digit"});
 const dateOf = ts => new Date(ts).toLocaleString("zh-TW",{hour12:false,month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
 
@@ -1334,6 +1406,11 @@ function renderWatches(){
 /* ---------------------------------------------------------------------
    渲染：統計
    --------------------------------------------------------------------- */
+function renderEmailBanner(){
+  const b = $("#email-banner");
+  if(b) b.hidden = validEmail(state.email);
+}
+
 function renderStats(){
   $("#s-active").textContent = activeWatches().length;
   $("#s-sent").textContent = state.notifs.filter(n => n.kind === "sent").length;
@@ -1527,7 +1604,31 @@ function renderLetter(){
 /* ---------------------------------------------------------------------
    監測引擎（模擬票況）
    --------------------------------------------------------------------- */
-const seenByWatch = {};
+/* 取出這筆追蹤在時間窗內、仍然有效的票況指紋。
+   過期的直接刪掉，順便讓 localStorage 不會無限長大。 */
+function activeSeen(watchId){
+  const now = Date.now();
+  const rec = state.seen[watchId] || (state.seen[watchId] = {});
+  Object.keys(rec).forEach(fp => { if(now - rec[fp] > DEDUPE_WINDOW_MS) delete rec[fp]; });
+  return new Set(Object.keys(rec));
+}
+
+/* 票況歸零：這一批票被買光了。下次再出現同形狀的票，是新的釋票事件，
+   不該被上一次的指紋擋下來。 */
+function resetSeen(watchId){
+  if(state.seen[watchId] && Object.keys(state.seen[watchId]).length){
+    state.seen[watchId] = {};
+    return true;
+  }
+  return false;
+}
+
+/* 通知用簡稱：使用者可自填；沒填就從活動名稱截斷，並保留刪節號。 */
+function notifyLabel(w){
+  if(w.shortName && w.shortName.trim()) return w.shortName.trim();
+  const n = w.name || "";
+  return n.length > 14 ? n.slice(0,13) + "…" : n;
+}
 
 function randomInventory(w){
   const pool = w.zones.length ? w.zones : ZONES;
@@ -1559,10 +1660,10 @@ function scenarioInventory(kind, w){
       return [{zone:zone, price:w.maxPrice + 1200, seats:4, adjacent:true}];
     case "wrongzone": {
       const other = ZONES.find(z => !w.zones.includes(z)) || "3樓看台";
-      return w.zones.length
-        ? [{zone:other, price:Math.min(w.maxPrice,2000), seats:4, adjacent:true}]
-        : [{zone:other, price:w.maxPrice + 999, seats:4, adjacent:true}];
+      return [{zone:other, price:Math.min(w.maxPrice,2000), seats:4, adjacent:true}];
     }
+    case "soldout":
+      return [{zone:zone, price:Math.min(w.maxPrice, 2600), seats:0, adjacent:false}];
     case "repeat":
       return [{zone:zone, price:Math.min(w.maxPrice, 3200), seats:Math.max(w.qty,2), adjacent:true}];
     default:
@@ -1572,10 +1673,16 @@ function scenarioInventory(kind, w){
 
 function processWatch(w, inventory){
   const detectedAt = Date.now();
-  if(!seenByWatch[w.id]) seenByWatch[w.id] = new Set();
-  const res = decide(w, inventory, seenByWatch[w.id]);
+  const res = decide(w, inventory, activeSeen(w.id));
 
   if(res.notify){
+    // 沒有可送達的收件人，就沒有「已通知」這回事。寧可明說，也不要灌水統計。
+    if(!validEmail(state.email)){
+      state.logs.unshift({kind:"suppressed", watchName:w.name, at:detectedAt,
+        reason:"偵測到符合票況，但尚未設定有效的收件信箱，通知無法送出"});
+      return false;
+    }
+
     const latency = 2 + Math.random()*5;          // 模擬偵測→寄出的處理時間
     const at = detectedAt + Math.round(latency*1000);
     const zoneTxt = res.matched.map(m => m.zone).filter((v,i,a) => a.indexOf(v) === i).join("、");
@@ -1587,8 +1694,9 @@ function processWatch(w, inventory){
       eventDate:w.date,
       platformLabel:(PLATFORMS[w.platform]||{}).label || w.platform,
       url:w.url,
-      to:state.email || "（尚未設定收件信箱）",
-      subject:"【有票了】" + w.name.slice(0,18) + "・" + zoneTxt + " 釋出 " + totalSeats + " 張",
+      to:state.email,
+      // 最可行動的資訊排在最前面：手機通知列先截斷的是尾巴，不是開頭。
+      subject:"【有票了】" + zoneTxt + " " + totalSeats + " 張・" + notifyLabel(w),
       matched:res.matched,
       detectedAt:detectedAt,
       at:at,
@@ -1597,12 +1705,17 @@ function processWatch(w, inventory){
     };
     state.notifs.unshift(n);
     state.notifs = state.notifs.slice(0,60);
-    store.putNotif(n);
     state.logs.unshift({kind:"sent", watchName:w.name, at:at,
       reason:zoneTxt + " " + totalSeats + " 張 · 已寄出", notifId:n.id});
-    seenByWatch[w.id].add(res.fp);
+
+    if(!state.seen[w.id]) state.seen[w.id] = {};
+    state.seen[w.id][res.fp] = detectedAt;
+    store.putNotif(n);
     return true;
   }
+
+  // 這一批票沒了（或根本沒票）：清掉指紋，下次同形狀的票算新事件。
+  if(res.matched.length === 0) resetSeen(w.id);
 
   if(inventory.length > 0 || w.status !== "active"){
     state.logs.unshift({kind:"suppressed", watchName:w.name, at:detectedAt, reason:res.reason});
@@ -1622,6 +1735,7 @@ function scanOnce(targets){
   state.logs = state.logs.slice(0,60);
   state.lastScan = Date.now();
   $("#last-scan").textContent = "最後掃描 " + clockOf(state.lastScan);
+  store.sync();
   renderLogs(); renderNotifs(); renderStats();
 }
 
@@ -1634,16 +1748,28 @@ function injectScenario(kind){
     return;
   }
   const w = ws[0];
+
+  // 這個情境對「不限區域」的追蹤不成立。與其偷偷換成另一種票況、
+  // 讓事件紀錄寫出對不上按鈕的原因，不如直接說清楚。
+  if(kind === "wrongzone" && w.zones.length === 0){
+    state.logs.unshift({kind:"suppressed", watchName:w.name, at:Date.now(),
+      reason:"此情境不適用：該追蹤未指定區域，任何區域的票都算符合"});
+    state.logs = state.logs.slice(0,60);
+    store.sync(); renderLogs();
+    return;
+  }
+
   const inv = scenarioInventory(kind, w);
   if(kind === "repeat"){
     processWatch(w, inv);   // 第一次：應通知
-    processWatch(w, inv);   // 第二次：應被去重擋下
+    processWatch(w, inv);   // 第二次：應在時間窗內被去重擋下
   }else{
     processWatch(w, inv);
   }
   state.logs = state.logs.slice(0,60);
   state.lastScan = Date.now();
   $("#last-scan").textContent = "最後掃描 " + clockOf(state.lastScan);
+  store.sync();
   renderLogs(); renderNotifs(); renderStats();
 }
 
@@ -1751,21 +1877,32 @@ function submitWatch(ev){
   const price = parseInt($("#i-price").value, 10);
   const qty = parseInt($("#i-qty").value, 10);
   const date = $("#i-date").value;
+  const shortName = $("#i-short").value.trim();
   let ok = true;
 
   setErr("#f-name", name ? "" : "請填寫活動名稱，通知信的主旨會用到。"); if(!name) ok = false;
+
+  const cleanUrl = safeUrl(url);
   if(!url){ setErr("#f-url","請填寫購票頁網址。"); ok = false; }
-  else if(!safeUrl(url)){ setErr("#f-url","網址必須以 https:// 開頭，通知信才能提供可點擊的購票連結。"); ok = false; }
+  else if(!cleanUrl){ setErr("#f-url","請填寫完整的 https:// 網址（需包含網域），通知信才能提供可點擊的購票連結。"); ok = false; }
   else setErr("#f-url","");
+
   if(!(price > 0)){ setErr("#f-price","請填寫票價上限。"); ok = false; } else setErr("#f-price","");
   if(!(qty >= 1 && qty <= 4)){ setErr("#f-qty","張數需介於 1 至 4。"); ok = false; } else setErr("#f-qty","");
-  setErr("#f-date","");
+
+  // 場次日期：空白可接受（不一定已公布），但不接受已經過去的日期
+  if(date){
+    const today = new Date(); today.setHours(0,0,0,0);
+    if(new Date(date + "T00:00:00") < today){
+      setErr("#f-date","場次日期已經過去，無法監測。"); ok = false;
+    }else setErr("#f-date","");
+  }else setErr("#f-date","");
 
   if(!ok) return;
 
   const zones = Array.from($("#zone-grid").querySelectorAll("input:checked")).map(i => i.value);
   const w = {
-    id:uid(), name:name, platform:$("#i-plat").value, date:date, url:url,
+    id:uid(), name:name, shortName:shortName, platform:$("#i-plat").value, date:date, url:cleanUrl,
     zones:zones, maxPrice:price, qty:qty,
     needAdjacent:$("#i-adj").value === "yes",
     status:"active", createdAt:Date.now()
@@ -1826,13 +1963,25 @@ function wire(){
     renderWatches(); renderStats();
   };
 
+  $("#btn-goto-email").onclick = () => {
+    showView("notif");
+    const i = $("#i-email"); i.focus();
+  };
+
   $("#btn-save-email").onclick = () => {
-    state.email = $("#i-email").value.trim();
+    const v = $("#i-email").value.trim();
+    if(v && !validEmail(v)){
+      setErr("#f-email","信箱格式不正確，通知會寄不出去。請檢查是否缺少 @ 或網域。");
+      return;
+    }
+    setErr("#f-email","");
+    state.email = v;
     store.putSettings();
     const b = $("#btn-save-email");
-    b.textContent = "已儲存";
+    b.textContent = v ? "已儲存" : "已清除";
     setTimeout(() => { b.textContent = "儲存"; }, 1600);
     renderNotifs();
+    renderEmailBanner();
   };
 
   $("#btn-clear-notif").onclick = () => {
@@ -1855,11 +2004,18 @@ function boot(){
   state.email = data.email;
   state.demoCleared = data.demoCleared;
   state.notifs = data.notifs.sort((a,b) => b.at - a.at);
+  state.logs = data.logs;
+  state.seen = data.seen;
+  state.lastScan = data.lastScan;
   state.watches = data.watches.length
     ? data.watches
     : (state.demoCleared ? [] : DEMO.slice());
 
   $("#i-email").value = state.email;
+  $("#last-scan").textContent = state.lastScan
+    ? "上次監測於 " + dateOf(state.lastScan)
+    : "尚未掃描";
+  renderEmailBanner();
   $("#store-state").textContent = "資料儲存：" + (
     store.mode === "local" ? "此瀏覽器本機（不上傳）" : "僅此次瀏覽（瀏覽器已停用儲存）"
   );
