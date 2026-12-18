@@ -4,7 +4,9 @@
 
 單一 HTML 檔案，用瀏覽器打開就能用 — 不需安裝、不需註冊帳號、不需 API 金鑰、不需後端。
 
-**▶ [線上試用](#)** ｜ 或下載 [`index.html`](index.html) 後雙擊開啟
+### ▶ [線上試用 https://ciasinyufaisee-netizen.github.io/ticketalert/](https://ciasinyufaisee-netizen.github.io/ticketalert/)
+
+或下載 [`index.html`](index.html) 後雙擊，用瀏覽器開啟即可 — 離線也能用。
 
 ---
 
